@@ -21,10 +21,35 @@
       "kind": "other",
       "tags": [],
       "next_step": "",
+      "effort": "",
+      "closed": null
+    },
+    {
+      "issue": 2,
+      "added": "2026-12-13",
+      "status": "open",
+      "source": "https://x.com/Muninn/status/2129944192977690874",
+      "platform": "X",
+      "sources": [
+        "https://x.com/Muninn/status/2129944192977690874"
+      ],
+      "resources": [],
+      "mentions": [],
+      "seen_count": 1,
+      "note": "",
+      "post_text": "Swing traders on 𝕏 pic.twitter.com/lLlCbyh4RS",
+      "author": "James Muninn",
+      "title": "Swing traders on 𝕏 pic.twitter.com/lLlCbyh4RS",
+      "summary": "",
+      "category": "other",
+      "kind": "other",
+      "tags": [],
+      "next_step": "",
       "effort": ""
     }
   ],
   "processed_issues": [
-    1
+    1,
+    2
   ]
 }
