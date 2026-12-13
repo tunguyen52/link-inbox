@@ -1,4 +1,30 @@
 {
-  "items": [],
-  "processed_issues": []
+  "items": [
+    {
+      "issue": 1,
+      "added": "2026-12-13",
+      "status": "open",
+      "source": "https://facebook.com/reel/1555882146594358",
+      "platform": "Facebook",
+      "sources": [
+        "https://facebook.com/reel/1555882146594358"
+      ],
+      "resources": [],
+      "mentions": [],
+      "seen_count": 1,
+      "note": "",
+      "post_text": "Muốn học Cybersecurity và Cryptography? Có một khóa học tương tác miễn phí với 80 bài học bằng 21 ngôn ngữ.\n\nWell-Kept Secrets là một nền tảng học Cybersecurity được thiết kế bởi AI theo dạng bài học...",
+      "author": "",
+      "title": "Muốn học Cybersecurity và Cryptography? Có một khóa học tương tác miễn phí với 8",
+      "summary": "",
+      "category": "ai",
+      "kind": "other",
+      "tags": [],
+      "next_step": "",
+      "effort": ""
+    }
+  ],
+  "processed_issues": [
+    1
+  ]
 }
