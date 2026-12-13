@@ -124,8 +124,42 @@ def test_gemini_tagging_parses_json(monkeypatch):
 
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.delenv("INBOX_PROVIDER", raising=False)
-    monkeypatch.setattr(genai, "Client", lambda api_key: pytypes.SimpleNamespace(models=FakeModels()))
+    monkeypatch.delenv("INBOX_MODEL", raising=False)
+    monkeypatch.setattr(genai, "Client", lambda **kw: pytypes.SimpleNamespace(models=FakeModels()))
     out = llm.tag_item("some post", [])
     assert out["category"] == "finance" and out["tags"] == ["etf", "portfolio"]
     assert sent["model"] == "gemini-flash-latest"
     assert sent["config"].response_json_schema["required"][0] == "title"
+
+
+def test_gemini_bad_model_falls_back_and_lists_models(monkeypatch, capsys):
+    import json
+    import types as pytypes
+
+    from google import genai
+    from google.genai import errors
+    from inbox import llm
+
+    tried = []
+    payload = {"title": "t", "summary": "s", "category": "ai", "kind": "repo",
+               "tags": [], "next_step": "n", "effort": "hours"}
+
+    class FakeModels:
+        def generate_content(self, model, **kw):
+            tried.append(model)
+            if model != "gemini-flash-latest":
+                raise errors.ClientError(404, {"error": {"code": 404, "message": "not found"}})
+            return pytypes.SimpleNamespace(text=json.dumps(payload))
+
+        def list(self):
+            return [pytypes.SimpleNamespace(name="models/gemini-2.5-pro", supported_actions=["generateContent"]),
+                    pytypes.SimpleNamespace(name="models/embedding-001", supported_actions=["embedContent"])]
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("INBOX_MODEL", "gemini-pro-latest")
+    monkeypatch.delenv("INBOX_PROVIDER", raising=False)
+    monkeypatch.setattr(genai, "Client", lambda **kw: pytypes.SimpleNamespace(models=FakeModels()))
+    out = llm.tag_item("some post", [])
+    assert tried == ["gemini-pro-latest", "gemini-flash-latest"] and out["title"] == "t"
+    warning = capsys.readouterr().out
+    assert "gemini-2.5-pro" in warning and "embedding-001" not in warning

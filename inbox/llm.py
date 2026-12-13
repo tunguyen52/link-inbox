@@ -48,23 +48,47 @@ def tag_item(context: str, existing_tags: list[str]) -> dict | None:
     return None  # no key configured: keyword fallback in process.py
 
 
+GEMINI_DEFAULT = "gemini-flash-latest"
+
+
+def _gemini_models(client) -> list[str]:
+    """Names of models this key can use for generateContent (for the error message)."""
+    try:
+        return sorted(m.name.removeprefix("models/") for m in client.models.list()
+                      if "generateContent" in (m.supported_actions or []))
+    except Exception:  # listing is only a hint; never fail the run over it
+        return []
+
+
 def _gemini(prompt: str) -> dict | None:
     from google import genai
     from google.genai import errors, types
 
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    # v1beta: the "-latest" aliases and newest models are served there, not on v1.
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+                          http_options=types.HttpOptions(api_version="v1beta"))
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM,
+        response_mime_type="application/json",
+        response_json_schema=SCHEMA,
+    )
+    model = os.environ.get("INBOX_MODEL") or GEMINI_DEFAULT
     try:
-        resp = client.models.generate_content(
-            model=os.environ.get("INBOX_MODEL") or "gemini-flash-latest",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM,
-                response_mime_type="application/json",
-                response_json_schema=SCHEMA,
-            ),
-        )
+        try:
+            resp = client.models.generate_content(model=model, contents=prompt, config=config)
+        except errors.ClientError as e:
+            if e.code != 404 or model == GEMINI_DEFAULT:
+                raise
+            available = _gemini_models(client)
+            print(f"::warning::Gemini model '{model}' not found; using {GEMINI_DEFAULT} instead. "
+                  f"Fix the INBOX_MODEL variable. Models your key can use: "
+                  f"{', '.join(available) or '(could not list)'}")
+            resp = client.models.generate_content(model=GEMINI_DEFAULT, contents=prompt, config=config)
     except errors.APIError as e:
-        print(f"::warning::Gemini API error {e.code}: {e.message}")
+        hint = ""
+        if e.code == 404:
+            hint = " Models your key can use: " + (", ".join(_gemini_models(client)) or "(could not list)")
+        print(f"::warning::Gemini API error {e.code}: {e.message}{hint}")
         return None
     if not resp.text:  # blocked by a safety filter or empty
         print("::warning::Gemini returned no text; item saved without AI tags")
