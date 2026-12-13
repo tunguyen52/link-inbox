@@ -51,7 +51,7 @@
     {
       "issue": 3,
       "added": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "https://facebook.com/photo?fbid=122185070822403059",
       "platform": "Facebook",
       "sources": [
@@ -69,7 +69,8 @@
       "kind": "other",
       "tags": [],
       "next_step": "",
-      "effort": ""
+      "effort": "",
+      "closed": "2026-12-13"
     }
   ],
   "processed_issues": [
