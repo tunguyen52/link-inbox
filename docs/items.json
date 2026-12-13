@@ -45,11 +45,36 @@
       "kind": "other",
       "tags": [],
       "next_step": "",
+      "effort": "",
+      "closed": null
+    },
+    {
+      "issue": 3,
+      "added": "2026-12-13",
+      "status": "open",
+      "source": "https://facebook.com/photo?fbid=122185070822403059",
+      "platform": "Facebook",
+      "sources": [
+        "https://facebook.com/photo?fbid=122185070822403059"
+      ],
+      "resources": [],
+      "mentions": [],
+      "seen_count": 1,
+      "note": "",
+      "post_text": "Log into Facebook to start sharing and connecting with your friends, family, and people you know.",
+      "author": "",
+      "title": "Log into Facebook to start sharing and connecting with your friends, family, and",
+      "summary": "",
+      "category": "other",
+      "kind": "other",
+      "tags": [],
+      "next_step": "",
       "effort": ""
     }
   ],
   "processed_issues": [
     1,
-    2
+    2,
+    3
   ]
 }
