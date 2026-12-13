@@ -71,11 +71,48 @@
       "next_step": "",
       "effort": "",
       "closed": "2026-12-13"
+    },
+    {
+      "issue": 4,
+      "added": "2026-12-13",
+      "status": "open",
+      "source": "https://github.com/microsoft/FreeHand",
+      "platform": "GitHub",
+      "sources": [
+        "https://github.com/microsoft/FreeHand"
+      ],
+      "resources": [
+        {
+          "key": "github:microsoft/freehand",
+          "url": "https://github.com/microsoft/freehand",
+          "github": {
+            "name": "microsoft/FreeHand",
+            "description": "The bitter lesson, applied to agent harnesses: preset workflows help weaker models but hold frontier ones back. Freehand keeps only one bash tool, a ~200-word prompt, a context the model manages itself, and a meter for context, cost and time, and leaves the rest to the model.",
+            "stars": 11021,
+            "language": "Python",
+            "pushed_at": "2026-12-13",
+            "archived": false
+          }
+        }
+      ],
+      "mentions": [],
+      "seen_count": 1,
+      "note": "",
+      "post_text": "The bitter lesson, applied to agent harnesses: preset workflows help weaker models but hold frontier ones back. Freehand keeps only one bash tool, a ~200-word prompt, a context the model manages it...",
+      "author": "",
+      "title": "microsoft/FreeHand",
+      "summary": "",
+      "category": "ai",
+      "kind": "repo",
+      "tags": [],
+      "next_step": "",
+      "effort": ""
     }
   ],
   "processed_issues": [
     1,
     2,
-    3
+    3,
+    4
   ]
 }
