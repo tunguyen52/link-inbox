@@ -104,3 +104,28 @@ def test_llm_tagging_parses_structured_output(monkeypatch):
     out = llm.tag_item("some post", ["rag"])
     assert out["tags"] == ["local-llm", "rag"] and out["category"] == "ai"
     assert sent["model"] == "claude-opus-5-5" and sent["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_gemini_tagging_parses_json(monkeypatch):
+    import json
+    import types as pytypes
+
+    from google import genai
+    from inbox import llm
+
+    sent = {}
+    payload = {"title": "ETF setup", "summary": "s", "category": "finance", "kind": "setup",
+               "tags": ["ETF", "Portfolio"], "next_step": "paper trade it", "effort": "days"}
+
+    class FakeModels:
+        def generate_content(self, **kw):
+            sent.update(kw)
+            return pytypes.SimpleNamespace(text=json.dumps(payload))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("INBOX_PROVIDER", raising=False)
+    monkeypatch.setattr(genai, "Client", lambda api_key: pytypes.SimpleNamespace(models=FakeModels()))
+    out = llm.tag_item("some post", [])
+    assert out["category"] == "finance" and out["tags"] == ["etf", "portfolio"]
+    assert sent["model"] == "gemini-flash-latest"
+    assert sent["config"].response_json_schema["required"][0] == "title"

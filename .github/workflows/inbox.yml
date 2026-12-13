@@ -33,7 +33,9 @@ jobs:
         run: python -m inbox.process
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INBOX_PROVIDER: ${{ vars.INBOX_PROVIDER }}   # optional: gemini | claude
           INBOX_MODEL: ${{ vars.INBOX_MODEL }}   # optional repo variable
       - name: Commit changes
         run: |

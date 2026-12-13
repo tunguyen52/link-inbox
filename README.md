@@ -7,7 +7,7 @@ Every saved link becomes a **GitHub issue**. A GitHub Action then:
 1. Fetches the post (X post text, page title and description, linked repos and papers).
 2. **Merges duplicates.** Two different posts about the same GitHub repo (or arXiv paper or
    Hugging Face model) become one item, counted as "seen 2×".
-3. Tags it with Claude, if you add an API key: AI / finance / other, a short summary, tags,
+3. Tags it with Gemini or Claude, if you add an API key: AI / finance / other, a short summary, tags,
    a suggested next step, and an effort estimate.
 4. Updates [`INDEX.md`](INDEX.md) and a searchable web page (`docs/`).
 
@@ -39,13 +39,22 @@ GitHub iOS app work fine with it. The web page (GitHub Pages) needs a **public**
 free GitHub plan. If you make the repo public, only *you* can add items: the workflow
 ignores issues opened by anyone else.
 
-### 2. (Optional) Turn on AI tagging
+### 2. (Optional) Turn on AI tagging: Gemini or Claude
 
-Repo → **Settings → Secrets and variables → Actions → New repository secret**:
-`ANTHROPIC_API_KEY` = your key from https://console.anthropic.com. Without it, everything
-still works, but titles come from the page and the category comes from a keyword guess.
-It uses Claude Opus 5.5 at low effort, roughly 1–3 cents per item. To use a cheaper model,
-add a repository **variable** (same page, Variables tab) `INBOX_MODEL`, e.g. `claude-haiku-5-5`.
+Repo → **Settings → Secrets and variables → Actions → Secrets tab → New repository secret**.
+Add **one** of these:
+
+| Name | Value | Default model |
+|---|---|---|
+| `GEMINI_API_KEY` | key from https://aistudio.google.com/apikey | `gemini-flash-latest` |
+| `ANTHROPIC_API_KEY` | key from https://console.anthropic.com | `claude-opus-5-5` |
+
+Without a key, everything still works, but titles come from the page and the category
+comes from a keyword guess.
+
+Optional **variables** (same page, **Variables** tab, not Secrets):
+- `INBOX_MODEL`: pick a specific model, e.g. `gemini-pro-latest` or `claude-haiku-5-5`.
+- `INBOX_PROVIDER`: `gemini` or `claude`, only needed if you add both keys. Gemini wins otherwise.
 
 ### 3. (Optional) Turn on the web page
 
