@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link inbox</title>
+<style>
+  :root { --bg:#fff; --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --chip:#f6f8fa; --accent:#0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --chip:#161b22; --accent:#4493f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 8px 0 12px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; position:sticky; top:0; background:var(--bg); padding:8px 0; }
+  input, select { font:inherit; color:inherit; background:var(--chip); border:1px solid var(--line);
+                  border-radius:6px; padding:6px 10px; }
+  input { flex: 1 1 220px; }
+  .count { color:var(--muted); margin: 4px 0 12px; font-size: 13px; }
+  .item { border-bottom:1px solid var(--line); padding:12px 0; }
+  .item h2 { font-size:16px; margin:0 0 4px; }
+  .item h2 a { color:var(--fg); text-decoration:none; }
+  .item p { margin:4px 0; }
+  .meta, .next { color:var(--muted); font-size:13px; }
+  .links a { color:var(--accent); margin-right:12px; font-size:14px; }
+  .chip { display:inline-block; background:var(--chip); border:1px solid var(--line); border-radius:10px;
+          padding:0 8px; font-size:12px; margin-right:4px; cursor:pointer; }
+  .seen { font-weight:600; color:var(--fg); }
+  .done h2 a { text-decoration: line-through; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>📥 Link inbox</h1>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search titles, notes, tags, repos…" autofocus>
+    <select id="cat"><option value="">All categories</option><option value="ai">AI</option>
+      <option value="finance">Finance</option><option value="other">Other</option></select>
+    <select id="status"><option value="open">Open</option><option value="">All</option>
+      <option value="done">Done</option><option value="dropped">Dropped</option></select>
+    <select id="sort"><option value="seen">Most seen</option><option value="new">Newest</option>
+      <option value="stars">Most stars</option><option value="effort">Least effort</option></select>
+  </div>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+</main>
+<script>
+const EFFORT = { minutes: 0, hours: 1, days: 2, weeks: 3, "": 4 };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
+const stars = (i) => Math.max(0, ...i.resources.map((r) => r.github?.stars ?? 0));
+let items = [];
+let repoUrl = "";
+
+function render() {
+  const q = $("q").value.toLowerCase().trim(), cat = $("cat").value, st = $("status").value;
+  let rows = items.filter((i) => (!cat || i.category === cat) && (!st || i.status === st) &&
+    (!q || [i.title, i.summary, i.note, i.post_text, i.next_step, ...(i.tags || []),
+            ...i.resources.map((r) => r.key + " " + (r.github?.description || ""))]
+           .join(" ").toLowerCase().includes(q)));
+  const by = {
+    seen: (a, b) => b.seen_count - a.seen_count || b.issue - a.issue,
+    new: (a, b) => b.issue - a.issue,
+    stars: (a, b) => stars(b) - stars(a),
+    effort: (a, b) => EFFORT[a.effort || ""] - EFFORT[b.effort || ""],
+  }[$("sort").value];
+  rows.sort(by);
+  $("count").textContent = `${rows.length} of ${items.length} items`;
+  $("list").innerHTML = rows.map((i) => `
+    <div class="item ${i.status !== "open" ? "done" : ""}">
+      <h2><a href="${repoUrl}/issues/${i.issue}">${esc(i.title)}</a></h2>
+      <div class="meta">#${i.issue} · ${esc(i.category)} · ${esc(i.kind || "")} · ${esc(i.platform)} · ${esc(i.added)}
+        ${i.effort ? "· effort: " + esc(i.effort) : ""}
+        ${i.seen_count > 1 ? `· <span class="seen">seen ${i.seen_count}×</span>` : ""}</div>
+      ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}
+      ${i.note ? `<p>📝 ${esc(i.note)}</p>` : ""}
+      ${i.next_step ? `<p class="next">➡️ ${esc(i.next_step)}</p>` : ""}
+      <div class="links">
+        ${i.resources.map((r) => `<a href="${esc(safeUrl(r.url))}">${esc(r.github?.name || r.key)}${r.github ? " ⭐" + r.github.stars.toLocaleString() : ""}</a>`).join("")}
+        ${i.sources.map((s, k) => `<a href="${esc(safeUrl(s))}">post${i.sources.length > 1 ? " " + (k + 1) : ""}</a>`).join("")}
+      </div>
+      <div>${(i.tags || []).map((t) => `<span class="chip" data-tag="${esc(t)}">${esc(t)}</span>`).join("")}</div>
+    </div>`).join("");
+}
+
+$("list").addEventListener("click", (e) => {
+  if (e.target.dataset.tag) { $("q").value = e.target.dataset.tag; render(); }
+});
+["q", "cat", "status", "sort"].forEach((id) => $(id).addEventListener("input", render));
+
+// https://<owner>.github.io/<repo>/ -> https://github.com/<owner>/<repo>
+const [owner] = location.hostname.split(".");
+const repo = location.pathname.split("/").filter(Boolean)[0] || "";
+repoUrl = `https://github.com/${owner}/${repo}`;
+
+fetch("items.json", { cache: "no-store" }).then((r) => r.json()).then((db) => { items = db.items; render(); });
+</script>
+</body>
+</html>
