@@ -129,9 +129,15 @@ Long articles that link many repos count only as *mentions*, so they don't swall
 
 ## Limitations
 
-- **Facebook and Threads posts usually need a login to read.** The action gets what it can
-  (often the post text from preview tags), but for Facebook add a short note or select the text
-  before saving. X posts work well through X's public embed endpoint.
+- **Some posts can't be read automatically.** Facebook often shows a login page instead of the
+  post, and some posts are just an image or video. The bot then comments asking you to
+  **reply on the issue** with what the post says, or the link it points to. Your reply updates
+  the item, re-tags it, and checks it for duplicates again. X posts usually work through X's
+  public embed endpoint.
+- **Free AI quotas are small.** Calls are spaced about 7 seconds apart (`INBOX_MIN_INTERVAL`
+  variable). On a quota error (429), the bot waits a minute, retries once, then skips AI for the
+  rest of the run. Untagged items are retried on later runs, up to 15 per run, including the
+  daily run.
 - Links inside images or videos can't be seen. If a post only *names* a repo, paste the repo link
   as the note.
 - The action runs on each new or closed issue and once a day. If a run fails, the next run retries.

@@ -36,6 +36,27 @@ def resolve(url: str) -> str:
         return url
 
 
+LOGIN_PATHS = ("/login", "/checkpoint", "/accounts/login", "/i/flow/login", "/signup")
+LOGIN_TEXT = re.compile(r"log ?in(to| to)? (facebook|instagram|threads)|to start sharing and connecting|"
+                        r"^(log ?in|sign ?in|login)\b|see more on facebook|you must log in", re.I)
+BARE_SITE_TITLES = {"facebook", "instagram", "threads", "x", "linkedin", "error", "page not found"}
+
+
+def is_login_wall(final_url: str, title: str, desc: str) -> bool:
+    """True when a site showed its login page instead of the post."""
+    path = requests.utils.urlparse(final_url).path.lower()
+    if path.startswith(LOGIN_PATHS):
+        return True
+    if LOGIN_TEXT.search(title) or LOGIN_TEXT.search(desc[:200]):
+        return True
+    return title.strip().lower() in BARE_SITE_TITLES and not desc.strip()
+
+
+def clean_social_text(text: str) -> str:
+    # Facebook prefixes post text with "74K views · 648 reactions | "
+    return re.sub(r"^[\d.,]+[KM]?\s+\w+\s+·\s+[\d.,]+[KM]?\s+\w+\s+\|\s*", "", text).strip()
+
+
 def fetch_post(url: str) -> dict:
     """Return {'title', 'text', 'author', 'links'} for a post or page."""
     host = _host(url.split("/")[2])
@@ -64,8 +85,11 @@ def fetch_post(url: str) -> dict:
 
         title = meta("og:title", "twitter:title") or (soup.title.get_text(strip=True) if soup.title else "")
         desc = meta("og:description", "twitter:description", "description")
+        if is_login_wall(r.url, title, desc):
+            return {"login_wall": True, "social": host in SOCIAL_HOSTS}
         if host in SOCIAL_HOSTS:  # Threads/Facebook: page links are site chrome; keep the text
-            return {"title": title, "text": desc, "author": "", "links": [], "social": True}
+            text = clean_social_text(title if len(title) > len(desc) else desc)
+            return {"title": "", "text": text, "author": "", "links": [], "social": True}
         if host == "github.com":
             return {"title": title, "text": desc, "author": "", "links": []}
         # For articles, grab a slice of body text and its outbound links.

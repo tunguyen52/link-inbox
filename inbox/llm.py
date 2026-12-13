@@ -1,6 +1,7 @@
 """Optional AI tagging with Gemini or Claude. Skipped if neither GEMINI_API_KEY nor ANTHROPIC_API_KEY is set."""
 import json
 import os
+import time
 
 SCHEMA = {
     "type": "object",
@@ -33,14 +34,41 @@ def _clean(out: dict) -> dict:
     return out
 
 
+_state = {"last_call": 0.0, "quota_exhausted": False}
+# Free Gemini tiers allow only a few requests per minute; space calls out.
+MIN_SECONDS_BETWEEN_CALLS = float(os.environ.get("INBOX_MIN_INTERVAL") or 7)
+
+
+def _provider() -> str:
+    p = os.environ.get("INBOX_PROVIDER", "").lower()
+    if p:
+        return p
+    return "gemini" if os.environ.get("GEMINI_API_KEY") else "claude" if os.environ.get("ANTHROPIC_API_KEY") else ""
+
+
+def enabled() -> bool:
+    return bool(_provider())
+
+
+def quota_exhausted() -> bool:
+    """True once a provider said we're out of quota; skip AI for the rest of this run."""
+    return _state["quota_exhausted"]
+
+
+def _pace():
+    wait = _state["last_call"] + MIN_SECONDS_BETWEEN_CALLS - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _state["last_call"] = time.monotonic()
+
+
 def tag_item(context: str, existing_tags: list[str]) -> dict | None:
     """Use whichever provider has a key. Set INBOX_PROVIDER=gemini|claude if you have both."""
+    if quota_exhausted():
+        return None
     prompt = (f"Existing tags: {', '.join(existing_tags[:150]) or '(none yet)'}\n\n"
               f"<item>\n{context[:12000]}\n</item>")
-    provider = os.environ.get("INBOX_PROVIDER", "").lower()
-    if not provider:
-        provider = ("gemini" if os.environ.get("GEMINI_API_KEY")
-                    else "claude" if os.environ.get("ANTHROPIC_API_KEY") else "")
+    provider = _provider()
     if provider == "gemini":
         return _gemini(prompt)
     if provider == "claude":
@@ -72,31 +100,45 @@ def _gemini(prompt: str) -> dict | None:
         response_mime_type="application/json",
         response_json_schema=SCHEMA,
     )
-    model = os.environ.get("INBOX_MODEL") or GEMINI_DEFAULT
-    try:
-        try:
-            resp = client.models.generate_content(model=model, contents=prompt, config=config)
-        except errors.ClientError as e:
-            if e.code != 404 or model == GEMINI_DEFAULT:
-                raise
-            available = _gemini_models(client)
-            print(f"::warning::Gemini model '{model}' not found; using {GEMINI_DEFAULT} instead. "
-                  f"Fix the INBOX_MODEL variable. Models your key can use: "
-                  f"{', '.join(available) or '(could not list)'}")
-            resp = client.models.generate_content(model=GEMINI_DEFAULT, contents=prompt, config=config)
-    except errors.APIError as e:
-        hint = ""
-        if e.code == 404:
-            hint = " Models your key can use: " + (", ".join(_gemini_models(client)) or "(could not list)")
-        print(f"::warning::Gemini API error {e.code}: {e.message}{hint}")
-        return None
-    if not resp.text:  # blocked by a safety filter or empty
-        print("::warning::Gemini returned no text; item saved without AI tags")
-        return None
-    try:
-        return _clean(json.loads(resp.text))
-    except json.JSONDecodeError:
-        return None
+    chosen = os.environ.get("INBOX_MODEL") or GEMINI_DEFAULT
+    models = [chosen] + ([GEMINI_DEFAULT] if chosen != GEMINI_DEFAULT else [])
+    last_code = None
+    for model in models:
+        for attempt in range(2):
+            _pace()
+            try:
+                resp = client.models.generate_content(model=model, contents=prompt, config=config)
+            except errors.ClientError as e:
+                last_code = e.code
+                if e.code == 429 and attempt == 0:
+                    print(f"::notice::Gemini rate limit on {model}; waiting 60s and retrying once")
+                    time.sleep(60)
+                    continue
+                if e.code in (404, 429):
+                    what = "not found" if e.code == 404 else "out of quota"
+                    hint = ""
+                    if e.code == 404:
+                        hint = " Models your key can use: " + (", ".join(_gemini_models(client))
+                                                               or "(could not list)")
+                    print(f"::warning::Gemini model '{model}' {what}.{hint}")
+                    break  # try the default model next, if we weren't already on it
+                print(f"::warning::Gemini API error {e.code}: {e.message}")
+                return None
+            except errors.APIError as e:  # 5xx: Google-side problem, try again next run
+                print(f"::warning::Gemini API error {e.code}: {e.message}")
+                return None
+            if not resp.text:  # blocked by a safety filter or empty
+                print("::warning::Gemini returned no text; item saved without AI tags")
+                return None
+            try:
+                return _clean(json.loads(resp.text))
+            except json.JSONDecodeError:
+                return None
+    if last_code == 429:
+        _state["quota_exhausted"] = True
+        print("::warning::Gemini quota used up. Remaining items are saved without AI tags and "
+              "will be retried on later runs. Check https://ai.dev/rate-limit")
+    return None
 
 
 def _claude(prompt: str) -> dict | None:
