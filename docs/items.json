@@ -145,7 +145,8 @@
       ],
       "next_step": "Open the post link to view and bookmark the recommended YouTube channels",
       "effort": "minutes",
-      "ai_pending": false
+      "ai_pending": false,
+      "closed": null
     }
   ],
   "processed_issues": [
